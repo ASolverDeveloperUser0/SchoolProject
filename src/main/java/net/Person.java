@@ -3,17 +3,16 @@ package net;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
-import net.safety.crypto.Certificate;
 import net.safety.crypto.Encryptor;
 import net.safety.crypto.Token;
 import net.safety.io.FileManager;
 import net.safety.io.KeySaver;
 import net.safety.io.MessageSaver;
+import net.safety.io.UsersSaver;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
 import java.io.*;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -21,52 +20,118 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import java.time.Duration;
 import java.time.LocalTime;
+import java.util.Base64;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 public class Person {
     private static final Logger logger = LogManager.getLogger(Person.class); // класс для логирования
-    private String ID;
     public static final int PORT = 8001;
-    private final String IP;
   private final String URL;
   private final FileManager fileManager = new FileManager();
   private final MessageSaver saver = new MessageSaver();
   private final LocalTime time = LocalTime.now();
-  private final KeySaver keySaver = new KeySaver();
-  private final Encryptor encryptor = new Encryptor();
-  private final Token token = new Token();
+  private final Encryptor encryptor;
   private SecretKey ShredKey;
-  private final PrivateKey privateKey;
   private final PublicKey publicKey;
 
-  private HttpClient client;
+  private final HttpClient client;
+  private final ScheduledExecutorService schedule;
 
-    public Person(String IP){
-        this.IP = IP;
-        URL = "http://" + IP + ":" + PORT + "/" + ID;
-        if (KeySaver.doGenerate()) {
-            encryptor.generate(); // сделал без конструктора, чтобы лишний раз не генерировались ключи
-            token.generate();
+  private boolean flag = false;
+  private final Lock lock = new ReentrantLock();
+  private final Condition condition = lock.newCondition();
+
+    public Person(KeySaver keySaver, Encryptor encryptor, String URL, Token token, String ownName, String ip){
+        this.URL = URL;
+
+        this.client = HttpClient.newHttpClient(); // создание нового client
+        this.schedule = Executors.newSingleThreadScheduledExecutor(); // работа с потоками
+        this.encryptor = encryptor;
+
+        if (KeySaver.doGenerate()) { // если файлы с паролями не существуют
             keySaver.savePrivateKey(token.getPrivateKey(), token.getCertificate(token.getPublicKey()));
 
-            privateKey = token.getPrivateKey();
             publicKey = token.getPublicKey();
-            start();
+
+            if (Wait(5)){
+                MayIConnect(token, ownName, ip);
+            }
+            logger.info("соединение установлено");
+
         } else {
             ShredKey = keySaver.getSharedKey();
-            privateKey = keySaver.getPrivateKey();
             publicKey = keySaver.getPublicKey();
         }
+    }
+
+    private boolean isAvailable(){ // проверяет, доступно ли сейчас устройство, к которому я подключаюсь
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(URL))
+                    .header("HEAD", "head")
+                    .POST(HttpRequest.BodyPublishers.noBody())
+                    .timeout(Duration.ofSeconds(4))
+                    .build();
+
+            HttpResponse<Void> response = client.send(request, HttpResponse.BodyHandlers.discarding());
+            return (response.statusCode() >= 200 && response.statusCode() < 400);
+        } catch (Exception e){
+            return false;
+        }
+    }
+
+    public boolean Wait(long wait){
+        AtomicBoolean result = new AtomicBoolean(false);
+        schedule.scheduleWithFixedDelay(() ->{
+            try{
+                boolean avl = isAvailable();
+                boolean wasAvl = result.getAndSet(avl);
+
+                result.set(avl && !wasAvl);
+
+            } catch (Exception e){
+                logger.error(e);
+            }
+        }, 0, wait, TimeUnit.SECONDS);
+
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            executor.submit(() -> {
+                while (!Thread.currentThread().isInterrupted()) {
+                    lock.lock();
+                    try {
+                        while (!flag) {
+                            condition.await(); // Блокировка виртуального потока, без занятия потока ОС
+                        }
+                        flag = false; // Сброс для реакции на следующее изменение
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    } finally {
+                        lock.unlock();
+                    }
+                    // Выполнение действия при выполнении условия
+                }
+            });
+        } catch (Exception e){
+            logger.error(e);
+        }
+        return result.get();
     }
 
     public String getURL(){
         return URL;
     }
+
+    // нужно сделать метод для проверки состояния сети: другое устройство в сети или нет
 
     public void client(Path path_to_file){ // здесь я обращаюсь к другому пользователю
         logger.info("Отправка сообщения");
@@ -85,81 +150,61 @@ public class Person {
 
         } catch (Exception e){
             logger.error(e + " возникла ошибка при отправке или соединении");
-            throw new RuntimeException(e);
         }
     }
 
-    private void start(){
-        ID = token.getFingerPrint(token.getPublicKey()); // мой уникальный ID по публичному ключу токена
+    private void sendPublicKey(){
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(URL))
-                    .header("start", "token")
-                    .header("PublicKey", new String(token.getPublicKey().getEncoded(), StandardCharsets.UTF_8))
-                    .header("PublicKeyForSharedSecret", encryptor.getPublicKey().toString())
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(token.generateJWT(privateKey, publicKey)))
+                    .header("Content-Type", "publicKeyForSecret")
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(publicKey.getEncoded()))
                     .build();
 
-            HttpClient client = HttpClient.newHttpClient();
-            HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
-            System.out.println("Статус: " + response.statusCode() + " отправлено ");
+            HttpResponse<Void> response = client.send(request, HttpResponse.BodyHandlers.discarding());
             logger.info("Статус: " + response.statusCode() +  " отправлено");
-            this.client = client;
 
         } catch (Exception e){
-            logger.error(e + " Возникла ошибка при старте");
-            throw new RuntimeException(e);
+            logger.error(e + " Возникла ошибка при отправке ключа");
         }
     }
 
-    public void server(){ // обрабатывает данные от другого пользователя
+    private void sendUserData(Token token, String name, String ip){
         try {
-            HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", PORT), 0);
-            server.createContext("/" + ID, new Handler()); // создаем способ чтения данных
-            // вместо MyPath использовать PeerId
-            server.setExecutor(null);
-            server.start();
+            String key = Base64.getEncoder().encodeToString(token.getPublicKey().getEncoded());
 
-            logger.info("Сервер запущен");
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(URL))
+                    .header("Content-Type", "user")
+                    .header("Name", name)
+                    .header("IP", ip)
+                    .POST(HttpRequest.BodyPublishers.ofString(key))
+                    .build();
+
+            HttpResponse<Void> response = client.send(request, HttpResponse.BodyHandlers.discarding());
+            logger.info("Статус: " + response.statusCode() +  " публичный ключ для токена отправлен");
+
+        } catch (Exception e){
+            logger.error(e + " Возникла ошибка при данных этого пользователя");
+        }
+    }
+
+    private void MayIConnect(Token token, String name, String ip){
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(URL))
+                    .header("Content-Type", "connecting")
+                    .GET()
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200 && new String(response.body().getBytes(), StandardCharsets.UTF_8)
+                    .equals("accepted")){
+                sendUserData(token, name, ip);
+                sendPublicKey();
+            }
         } catch (Exception e){
             logger.error(e);
-            throw new RuntimeException(e);
-        }
-    }
-    class Handler implements HttpHandler{ // класс для чтения данных
-
-        @Override
-        public void handle(HttpExchange exchange) throws IOException {
-            if ("POST".equals(exchange.getRequestMethod())){
-                try(InputStream input = exchange.getRequestBody();
-                    OutputStream outputStream = exchange.getResponseBody()){ // получаю и читаю данные
-
-                    if (exchange.getRequestHeaders().getFirst("start").equals("token")){
-                        byte[] publicKey = exchange.getRequestHeaders().getFirst("PublicKey").getBytes();
-                        if (!Token.isValidToken(new String(input.readAllBytes()), Encryptor.byteToPublicKey(publicKey))){
-                            client.close();
-                            logger.error("Токен этого пользователя недействителен");
-                            throw new RuntimeException("Токен этого пользователя недействителен");
-                        }
-                    }
-
-                    if (KeySaver.doGenerate()) { // формирую и сохраняю общий пароль если это надо делать
-                        ShredKey = encryptor.getSharedKey(exchange.getRequestHeaders().
-                                getFirst("PublicKeyForSharedSecret").getBytes(), encryptor.getPrivateKey());
-                        keySaver.saveSharedKey(ShredKey);
-                    }
-
-                    fileManager.loading(encryptor.decrypt(input.readAllBytes(), ShredKey),
-                            exchange.getRequestHeaders().getFirst("FileName")); // расшифровываю и сохраняю
-                    byte[] answer = "Ответ".getBytes();
-                    exchange.sendResponseHeaders(200, answer.length);
-                    outputStream.write(answer);
-                    System.out.println("загружено");
-                } catch (IOException e){
-                    logger.error(e);
-                    throw new RuntimeException(e);
-                }
-            }
         }
     }
 }

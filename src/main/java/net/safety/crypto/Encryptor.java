@@ -1,5 +1,8 @@
 package net.safety.crypto;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 import javax.crypto.Cipher;
 import javax.crypto.KeyAgreement;
 import javax.crypto.Mac;
@@ -13,6 +16,7 @@ public class Encryptor {
    private PublicKey publicKey;
    private KeyPair pair;
    private byte[] key_second_person;
+   private static final Logger logger = LogManager.getLogger(Encryptor.class);
 
     public void generate(){
         try {
@@ -22,7 +26,7 @@ public class Encryptor {
             this.pair = pair;
             publicKey = pair.getPublic();
         } catch (Exception e){
-            throw new RuntimeException(e.getMessage());
+            logger.error(e);
         }
     }
 
@@ -35,7 +39,10 @@ public class Encryptor {
     }
 
     public PrivateKey getPrivateKey(){
-        return pair.getPrivate();
+        if (pair != null) {
+            return pair.getPrivate();
+        }
+        return null;
     }
 
     public PublicKey generateKey(byte[] key_second_person){
@@ -46,7 +53,8 @@ public class Encryptor {
 
             return key;
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
+            return null;
         }
     }
 
@@ -56,7 +64,8 @@ public class Encryptor {
             KeyFactory factory = KeyFactory.getInstance("RSA");
             return factory.generatePublic(spec);
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
+            return null;
         }
     }
 
@@ -72,7 +81,8 @@ public class Encryptor {
 
             return new SecretKeySpec(digest.digest(secret), "AES");
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
+            return null;
         }
     }
 
@@ -82,7 +92,8 @@ public class Encryptor {
             mac.init(getSharedKey(key_second_person, getPrivateKey()));
             return mac.doFinal(message);
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
+            return null;
         }
     }
 
@@ -94,7 +105,8 @@ public class Encryptor {
             return MessageDigest.isEqual(mac_from_me, sentMac);
 
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
+            return false;
         }
     }
 
@@ -104,7 +116,8 @@ public class Encryptor {
             cipher.init(Cipher.ENCRYPT_MODE, sharedKey);
             return cipher.doFinal(message);
         } catch (Exception e){
-            throw new RuntimeException(e + " проблемы при шифровании");
+            logger.error(e + " проблемы при шифровании");
+            return null;
         }
     }
 
@@ -114,7 +127,8 @@ public class Encryptor {
             cipher.init(Cipher.DECRYPT_MODE, sharedKey);
             return cipher.doFinal(encryptedMessage);
         } catch (Exception e){
-            throw new RuntimeException(e + " проблема при расшифровке");
+            logger.error(e + " проблема при расшифровке");
+            return null;
         }
     }
 

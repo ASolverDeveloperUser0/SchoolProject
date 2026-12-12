@@ -3,6 +3,8 @@ package net.safety.crypto;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.Jwts;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import java.security.*;
 import java.security.cert.X509Certificate;
@@ -12,6 +14,7 @@ public class Token {
     private PublicKey publicKey;
     private PrivateKey privateKey;
     private KeyPair pair;
+    private static final Logger logger = LogManager.getLogger(Token.class);
     public void generate(){
         try {
             KeyPairGenerator pairGenerator = KeyPairGenerator.getInstance("RSA");
@@ -22,7 +25,7 @@ public class Token {
             privateKey = pair.getPrivate();
             publicKey = pair.getPublic();
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
         }
     }
 
@@ -46,7 +49,8 @@ public class Token {
             byte[] fingerprint = digest.digest(publicKey.getEncoded());
             return HexFormat.of().formatHex(fingerprint);
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
+            return null;
         }
     }
 

@@ -1,6 +1,8 @@
 package net.safety.io;
 
 import com.github.windpapi4j.WinDPAPI;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -17,8 +19,9 @@ import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 
 public class KeySaver {
-    private final KeyStore keyStore;
-    private final char[] password;
+    private KeyStore keyStore;
+    private char[] password;
+    private static final Logger logger = LogManager.getLogger(KeySaver.class);
     public KeySaver(){
         try {
             if (!Files.exists(Path.of(FileManager.getSystemPath() + "\\" + "Password"))){
@@ -49,7 +52,7 @@ public class KeySaver {
                 this.keyStore = keyStore;
             }
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
         }
     }
 
@@ -57,7 +60,8 @@ public class KeySaver {
         try {
             return Files.size(Path.of(getPathToPassword())) == 0 || Files.size(Path.of(getPathToKeyStore())) == 0;
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
+            return false;
         }
     }
 
@@ -73,7 +77,7 @@ public class KeySaver {
         try(FileOutputStream output = new FileOutputStream(getPathToKeyStore())){
             keyStore.store(output, pass);
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
         }
     }
 
@@ -81,7 +85,7 @@ public class KeySaver {
         try(FileInputStream input = new FileInputStream(getPathToKeyStore())){
             keyStore.load(input, pass);
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
         }
     }
 
@@ -96,7 +100,7 @@ public class KeySaver {
                 output.close();
             }
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
         }
     }
 
@@ -109,7 +113,8 @@ public class KeySaver {
             // WinDPAPI инструмент Windows для шифрования пароля и/или сообщения
             return new String(win.unprotectData(decoded), StandardCharsets.UTF_8).toCharArray();
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
+            return null;
         }
     }
 
@@ -122,7 +127,7 @@ public class KeySaver {
             // Shared-key-alias - использую просто для обращения. Сертификат здесь не требуется
             saveKeyStore(keyStore, password);
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
         }
     }
 
@@ -130,7 +135,8 @@ public class KeySaver {
         try {
             return (SecretKey) keyStore.getKey("shared-key-alias", password);
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
+            return null;
         }
     }
 
@@ -140,7 +146,7 @@ public class KeySaver {
                     new X509Certificate[]{certificate});
             saveKeyStore(keyStore, password);
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
         }
     }
 
@@ -148,7 +154,8 @@ public class KeySaver {
         try{
            return (PrivateKey) keyStore.getKey("private-alias", password);
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
+            return null;
         }
     }
 
@@ -156,7 +163,8 @@ public class KeySaver {
         try {
             return keyStore.getCertificate("private-alias").getPublicKey();
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
+            return null;
         }
     }
 }

@@ -1,5 +1,8 @@
 package net.safety.io;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -8,9 +11,10 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Calendar;
 
-public class MessageSaver implements AutoCloseable{
-   private final Connection connection;
+public class MessageSaver implements AutoCloseable{ // надо еще конкретного пользователя прикрутить
+   private Connection connection;
    private Calendar calendar = Calendar.getInstance();
+   public static final Logger logger = LogManager.getLogger(MessageSaver.class);
 
     public MessageSaver(){ // для текущего дня
         try {
@@ -31,7 +35,7 @@ public class MessageSaver implements AutoCloseable{
                 Files.createFile(Path.of(getPath()));
             }
         } catch (IOException e){
-            throw new RuntimeException(e.getMessage());
+            logger.error(e);
         }
         try {
             Connection connection = DriverManager.getConnection(getPathForConnection());
@@ -45,7 +49,7 @@ public class MessageSaver implements AutoCloseable{
             statement.close();
 
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
         }
     }
 
@@ -69,13 +73,13 @@ public class MessageSaver implements AutoCloseable{
                 Files.createFile(Path.of(getPath()));
             }
         } catch (IOException e){
-            throw new RuntimeException(e.getMessage());
+            logger.error(e);
         }
         try {
             Connection connection = DriverManager.getConnection(getPathForConnection());
             Statement statement = connection.createStatement();
             this.connection = connection;
-            String createSQLTable = "CREATE TABLE IF NOT EXISTS user (" +"\n" +
+            String createSQLTable = "CREATE TABLE IF NOT EXISTS Massages (" +"\n" +
                     "id INTEGER PRIMARY KEY AUTOINCREMENT," + "\n" +
                     "message TEXT NOT NULL, time TEXT NOT NULL);";
 
@@ -83,7 +87,7 @@ public class MessageSaver implements AutoCloseable{
             statement.close();
 
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
         }
     }
     public String getPath(){
@@ -101,18 +105,18 @@ public class MessageSaver implements AutoCloseable{
                 "\\" + calendar.get(Calendar.MONTH) + "\\" + calendar.get(Calendar.DAY_OF_MONTH) + ".db";
     }
     public void setMessage(String text, LocalTime time){
-        String method = "INSERT INTO user(message, time) VALUES(?, ?)";
+        String method = "INSERT INTO Massages(message, time) VALUES(?, ?)";
         try(PreparedStatement statement = connection.prepareStatement(method)){
             statement.setString(1, text);
             statement.setString(2, time.getHour() + ":" + time.getMinute());
             statement.executeUpdate();
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
         }
     }
 
     public ArrayList<String> getMessage(){
-        String method = "SELECT message FROM user";
+        String method = "SELECT message FROM Massages";
         try(Statement statement = connection.createStatement()){
             ResultSet set = statement.executeQuery(method);
             ArrayList<String> result = new ArrayList<>();
@@ -121,12 +125,13 @@ public class MessageSaver implements AutoCloseable{
             }
             return result;
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
+            return null;
         }
     }
 
     public ArrayList<String> getTime(){
-        String method = "SELECT time FROM user";
+        String method = "SELECT time FROM Massages";
         try(Statement statement = connection.createStatement()){
             ResultSet set = statement.executeQuery(method);
             ArrayList<String> result = new ArrayList<>();
@@ -135,7 +140,8 @@ public class MessageSaver implements AutoCloseable{
             }
             return result;
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
+            return null;
         }
     }
 
