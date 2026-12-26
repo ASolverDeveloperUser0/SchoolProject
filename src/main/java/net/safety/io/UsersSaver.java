@@ -14,6 +14,9 @@ public class UsersSaver implements AutoCloseable{
     Connection connection;
     public UsersSaver(){
         try {
+            if (!Files.exists(Path.of(FileManager.getSystemPath() + "\\DataBase"))) {
+                Files.createDirectory(Path.of(FileManager.getSystemPath() + "\\DataBase"));
+            }
             if (!Files.exists(Path.of(FileManager.getSystemPath() + "\\DataBase\\Users.db"))) {
                 Files.createFile(Path.of(FileManager.getSystemPath() + "\\DataBase\\Users.db"));
             }
@@ -42,7 +45,7 @@ public class UsersSaver implements AutoCloseable{
     }
 
     public void setUser(String name, String ip, String PublicKey){
-        String method = "INSERT INTO Massages(name, path, PublicKey) VALUES(?, ?, ?)";
+        String method = "INSERT INTO Users(name, path, PublicKey) VALUES(?, ?, ?)";
         try(PreparedStatement statement = connection.prepareStatement(method)){
             statement.setString(1, name);
             statement.setString(2, ip);
@@ -53,11 +56,15 @@ public class UsersSaver implements AutoCloseable{
         }
     }
 
-    public byte[] getHashPublicKey(){
+    public byte[] getPublicKey(String name){
         String method = "SELECT PublicKey FROM Users WHERE name = ?";
         try(PreparedStatement statement = connection.prepareStatement(method)){
-            ResultSet set = statement.executeQuery(method);
-            return set.getString("name").getBytes(StandardCharsets.UTF_8);
+            statement.setString(1, name);
+            ResultSet set = statement.executeQuery();
+            if (set.next()){
+                return set.getString("PublicKey").getBytes(StandardCharsets.UTF_8);
+            }
+            return null;
         } catch (Exception e){
             logger.error(e);
             return null;

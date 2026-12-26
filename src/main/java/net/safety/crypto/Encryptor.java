@@ -112,6 +112,10 @@ public class Encryptor {
 
     public byte[] encrypt(byte[] message, SecretKey sharedKey){
         try {
+            if (message.length == 0){
+                logger.error("Длина передаваемого сообщения ноль");
+                return null;
+            }
             Cipher cipher = Cipher.getInstance("AES");
             cipher.init(Cipher.ENCRYPT_MODE, sharedKey);
             return cipher.doFinal(message);
@@ -123,7 +127,11 @@ public class Encryptor {
 
     public byte[] decrypt(byte[] encryptedMessage, SecretKey sharedKey){
         try{
-            Cipher cipher = Cipher.getInstance("AES");
+            if (encryptedMessage.length == 0){
+                logger.error("Длина передаваемого сообщения ноль");
+                return null;
+            }
+            Cipher cipher = Cipher.getInstance("AES"); // стоило бы указать AES/ECB/PKCS5Padding - что-то вроде этого
             cipher.init(Cipher.DECRYPT_MODE, sharedKey);
             return cipher.doFinal(encryptedMessage);
         } catch (Exception e){

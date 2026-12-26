@@ -41,7 +41,7 @@ public class MessageSaver implements AutoCloseable{ // надо еще конк�
             Connection connection = DriverManager.getConnection(getPathForConnection());
             Statement statement = connection.createStatement();
             this.connection = connection;
-            String createSQLTable = "CREATE TABLE IF NOT EXISTS user (" +"\n" +
+            String createSQLTable = "CREATE TABLE IF NOT EXISTS Massages (" +"\n" +
                     "id INTEGER PRIMARY KEY AUTOINCREMENT," + "\n" +
                     "message TEXT NOT NULL, time TEXT NOT NULL);";
 

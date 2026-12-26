@@ -3,9 +3,7 @@ package net.safety.io;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
+import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -18,10 +16,12 @@ public class FileManager {
             if (!Files.exists(Path.of(getPathForLoading()))) { // Проверяю, есть ли папка загрузки. В противном случае создаю эту папку
                 Files.createDirectory(Path.of(getPathForLoading()));
             }
-
+            if (!Files.exists(Path.of(getSystemPath() + "\\logs.log"))){
+                Files.createFile(Path.of(getSystemPath() + "\\logs.log"));
+            }
 
         } catch (Exception e){
-            throw new RuntimeException(e);
+            logger.error(e);
         }
     }
 
@@ -30,7 +30,7 @@ public class FileManager {
     }
 
     public static String getSystemPath(){
-        return Paths.get("").toAbsolutePath().toString();
+        return System.getProperty("user.dir");
     }
 
     public void loading(byte[] bytes, String fullName){ // скачиваю файл от другого пользователя в загрузки
@@ -42,8 +42,7 @@ public class FileManager {
             System.out.println("Сохранено в загрузки");
             logger.info("Успешно сохранено");
         } catch (IOException e) {
-            logger.error(e.getMessage());
-            throw new RuntimeException(e.getMessage());
+            logger.error(e);
         }
     }
 
@@ -51,8 +50,19 @@ public class FileManager {
         try(FileInputStream input = new FileInputStream(path_to_file.toString())){
             return input.readAllBytes();
         } catch (IOException e){
-            logger.error(e.getMessage() + " (Возникла ошибка при чтении для Client)");
-            throw new RuntimeException(e.getMessage());
+            logger.error(e + " (Возникла ошибка при чтении для Client)");
+            return null;
+        }
+    }
+
+    public static void printTitleForAPI(){
+        try(FileReader reader = new FileReader("D:\\Вадим\\Java\\Project\\P2P\\src\\main\\resources\\RayC.txt");
+            BufferedReader bufferedReader = new BufferedReader(reader)){
+            while (bufferedReader.ready()){
+                System.out.println(bufferedReader.readLine());
+            }
+        } catch (Exception e){
+            logger.error(e + " Ошибка при чтении титула");
         }
     }
 }

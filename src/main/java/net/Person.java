@@ -35,13 +35,14 @@ import java.util.concurrent.locks.ReentrantLock;
 public class Person {
     private static final Logger logger = LogManager.getLogger(Person.class); // класс для логирования
     public static final int PORT = 8001;
-  private final String URL;
   private final FileManager fileManager = new FileManager();
   private final MessageSaver saver = new MessageSaver();
   private final LocalTime time = LocalTime.now();
   private final Encryptor encryptor;
   private SecretKey ShredKey;
   private final PublicKey publicKey;
+  private final PrivateKey privateKey;
+  private final String ip;
 
   private final HttpClient client;
   private final ScheduledExecutorService schedule;
@@ -50,34 +51,39 @@ public class Person {
   private final Lock lock = new ReentrantLock();
   private final Condition condition = lock.newCondition();
 
-    public Person(KeySaver keySaver, Encryptor encryptor, String URL, Token token, String ownName, String ip){
-        this.URL = URL;
-
+    public Person(KeySaver keySaver, Encryptor encryptor, Token token, String ownName, String ip){
+        this.ip = ip;
+        System.out.println("Запущено");
         this.client = HttpClient.newHttpClient(); // создание нового client
         this.schedule = Executors.newSingleThreadScheduledExecutor(); // работа с потоками
         this.encryptor = encryptor;
 
         if (KeySaver.doGenerate()) { // если файлы с паролями не существуют
+            System.out.println("If");
             keySaver.savePrivateKey(token.getPrivateKey(), token.getCertificate(token.getPublicKey()));
 
             publicKey = token.getPublicKey();
+            privateKey = token.getPrivateKey();
 
-            if (Wait(5)){
-                MayIConnect(token, ownName, ip);
-            }
-            logger.info("соединение установлено");
+            MayIConnect(token, ownName, ip);
+            System.out.println("Соединение установлено");
 
         } else {
+            System.out.println("Else");
             ShredKey = keySaver.getSharedKey();
             publicKey = keySaver.getPublicKey();
+            privateKey = keySaver.getPrivateKey();
+
+            connect(token, privateKey, publicKey, ownName);
         }
+
     }
 
     private boolean isAvailable(){ // проверяет, доступно ли сейчас устройство, к которому я подключаюсь
         try {
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(URL))
-                    .header("HEAD", "head")
+                    .uri(URI.create("http://" + ip + ":8001/127"))
+                    .header("Availability", "head")
                     .POST(HttpRequest.BodyPublishers.noBody())
                     .timeout(Duration.ofSeconds(4))
                     .build();
@@ -127,10 +133,6 @@ public class Person {
         return result.get();
     }
 
-    public String getURL(){
-        return URL;
-    }
-
     // нужно сделать метод для проверки состояния сети: другое устройство в сети или нет
 
     public void client(Path path_to_file){ // здесь я обращаюсь к другому пользователю
@@ -138,7 +140,8 @@ public class Person {
         byte[] message = encryptor.encrypt(fileManager.read(path_to_file), ShredKey); // кодирую сообщение
         try {
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(URL))
+                    .uri(URI.create("http://" + ip + ":8001/127"))
+                    .header("Content-Type", "File")
                     .header("FileName", path_to_file.getFileName().toString())
                     .POST(HttpRequest.BodyPublishers.ofByteArray(message))
                     .build();
@@ -156,11 +159,10 @@ public class Person {
     private void sendPublicKey(){
         try {
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(URL))
+                    .uri(URI.create("http://" + ip + ":8001/user"))
                     .header("Content-Type", "publicKeyForSecret")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(publicKey.getEncoded()))
                     .build();
-
             HttpResponse<Void> response = client.send(request, HttpResponse.BodyHandlers.discarding());
             logger.info("Статус: " + response.statusCode() +  " отправлено");
 
@@ -174,7 +176,7 @@ public class Person {
             String key = Base64.getEncoder().encodeToString(token.getPublicKey().getEncoded());
 
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(URL))
+                    .uri(URI.create("http://" + ip + ":8001/user"))
                     .header("Content-Type", "user")
                     .header("Name", name)
                     .header("IP", ip)
@@ -192,7 +194,7 @@ public class Person {
     private void MayIConnect(Token token, String name, String ip){
         try {
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(URL))
+                    .uri(URI.create("http://" + ip + ":8001/user"))
                     .header("Content-Type", "connecting")
                     .GET()
                     .build();
@@ -200,11 +202,39 @@ public class Person {
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() == 200 && new String(response.body().getBytes(), StandardCharsets.UTF_8)
                     .equals("accepted")){
-                sendUserData(token, name, ip);
                 sendPublicKey();
+                sendUserData(token, name, ip);
             }
         } catch (Exception e){
             logger.error(e);
+        }
+    }
+
+    private void connect(Token token, PrivateKey privateKey, PublicKey publicKey, String name){
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("http://" + ip + ":8001/user"))
+                    .header("Content-Type", "connecting")
+                    .GET()
+                    .build();
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200 && new String(response.body().getBytes(), StandardCharsets.UTF_8)
+                    .equals("accepted")) {
+                HttpRequest httpRequest = HttpRequest.newBuilder()
+                        .uri(URI.create("http://" + ip + ":8001/user"))
+                        .header("Content-Type", "Token")
+                        .header("User_name", name)
+                        .POST(HttpRequest.BodyPublishers.ofByteArray(token.generateJWT(privateKey, publicKey)))
+                        .build();
+                HttpResponse<String> httpResponse = client.send(httpRequest, HttpResponse.BodyHandlers.ofString());
+                if (httpResponse.statusCode() != 200) {
+                    logger.error("Была провалена идентификация личности " + httpResponse.statusCode());
+                    client.close();
+
+                }
+            }
+            } catch (Exception e){
+            logger.error(e + " возникла ошибка при запросе на подключение");
         }
     }
 }

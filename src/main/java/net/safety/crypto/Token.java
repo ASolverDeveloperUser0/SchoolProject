@@ -17,7 +17,7 @@ public class Token {
     private static final Logger logger = LogManager.getLogger(Token.class);
     public void generate(){
         try {
-            KeyPairGenerator pairGenerator = KeyPairGenerator.getInstance("RSA");
+            KeyPairGenerator pairGenerator = KeyPairGenerator.getInstance("EC");
             // RSA - метод, который требуется для генерации сертификата (SHA256withRSA)
             pairGenerator.initialize(2048); // если меньше, то кидает исключение
             KeyPair pair = pairGenerator.generateKeyPair();
@@ -65,12 +65,18 @@ public class Token {
 
 
 
-    public static boolean isValidToken(String token, PublicKey key){
+    public boolean isValidToken(String token, PublicKey key){
         try {
-            Jws<Claims> jws = Jwts.parser()
+            Claims jws = Jwts.parser()
                     .verifyWith(key)
                     .build()
-                    .parseSignedClaims(token);
+                    .parseSignedClaims(token)
+                    .getPayload();
+
+            String fingerPrint = jws.getSubject();
+            if (!fingerPrint.equals(getFingerPrint(publicKey))){
+                return false;
+            }
             return true;
         } catch (Exception e){
             return false;

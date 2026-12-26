@@ -24,19 +24,11 @@ public class KeySaver {
     private static final Logger logger = LogManager.getLogger(KeySaver.class);
     public KeySaver(){
         try {
-            if (!Files.exists(Path.of(FileManager.getSystemPath() + "\\" + "Password"))){
-                Files.createDirectory(Path.of(FileManager.getSystemPath() + "\\" + "Password"));
-            }
-
-            if (!Files.exists(Path.of(getPathToPassword()))){
-                Files.createFile(Path.of(getPathToPassword()));
-            }// проверка, существует ли такая папка и файл
-
-            if (!Files.exists(Path.of(getPathToKeyStore()))){
-                Files.createFile(Path.of(getPathToKeyStore()));
-            }
-
             if (doGenerate()) {
+                Files.createDirectory(Path.of(FileManager.getSystemPath() + "\\" + "Password"));
+                Files.createFile(Path.of(getPathToPassword()));
+                Files.createFile(Path.of(getPathToKeyStore()));
+
                 KeyStore keyStore = KeyStore.getInstance("PKCS12");
                 KeyGenerator key = KeyGenerator.getInstance("AES");
                 char[] secretKey = key.generateKey().toString().toCharArray();
@@ -44,11 +36,10 @@ public class KeySaver {
                 keyStore.load(null, secretKey); // создаю хранилище ключей
                 this.keyStore = keyStore;
 
-                savePassword(secretKey);
             } else {
                 KeyStore keyStore = KeyStore.getInstance("PKCS12");
-                getKeyStore(keyStore, getPassword());
                 password = getPassword();
+                getKeyStore(keyStore, password);
                 this.keyStore = keyStore;
             }
         } catch (Exception e){
@@ -58,7 +49,10 @@ public class KeySaver {
 
     public static boolean doGenerate(){
         try {
-            return Files.size(Path.of(getPathToPassword())) == 0 || Files.size(Path.of(getPathToKeyStore())) == 0;
+            return !(Files.exists(Path.of(FileManager.getSystemPath() + "\\" + "Password"))
+                    && Files.exists(Path.of(getPathToPassword())) && Files.exists(Path.of(getPathToKeyStore())) &&
+                    Files.size(Path.of(getPathToPassword())) == 0 && Files.size(Path.of(getPathToKeyStore())) == 0);
+
         } catch (Exception e){
             logger.error(e);
             return false;
@@ -89,15 +83,13 @@ public class KeySaver {
         }
     }
 
-    public void savePassword(char[] password){ // сохраняю пароль к KeyStore
-        try {
+    public void savePassword(){ // сохраняю пароль к KeyStore
+        try(FileOutputStream output = new FileOutputStream(getPathToPassword())) {
             if (WinDPAPI.isPlatformSupported()) { // WinDPAPI - инструмент для шифрования пароля, приуроченного к учетной записи Windows
                 WinDPAPI win = WinDPAPI.newInstance(WinDPAPI.CryptProtectFlag.CRYPTPROTECT_UI_FORBIDDEN);
                 byte[] savedPassword = win.protectData(new String(password).getBytes());
 
-                FileOutputStream output = new FileOutputStream(getPathToPassword());
                 output.write(savedPassword);
-                output.close();
             }
         } catch (Exception e){
             logger.error(e);
@@ -105,10 +97,9 @@ public class KeySaver {
     }
 
     public char[] getPassword(){ // получаю пароль к KeyStore из файла
-        try {
-            FileInputStream input = new FileInputStream(getPathToPassword());
+        try(FileInputStream input = new FileInputStream(getPathToPassword())) {
             byte[] decoded = input.readAllBytes();
-            input.close();
+
             WinDPAPI win = WinDPAPI.newInstance(WinDPAPI.CryptProtectFlag.CRYPTPROTECT_UI_FORBIDDEN);
             // WinDPAPI инструмент Windows для шифрования пароля и/или сообщения
             return new String(win.unprotectData(decoded), StandardCharsets.UTF_8).toCharArray();
