@@ -26,9 +26,9 @@ public class Main {
             encryptor.generate(); // сделал без конструктора, чтобы лишний раз не генерировались ключи
             token.generate();
         }
-        API api = new API(manager, encryptor, keySaver, encryptor.getPrivateKey());
+        API api = new API();
         api.start(((ip, ownName) -> {
-            Person person = new Person(manager, keySaver, encryptor, token, ownName, ip);
+            Person person = new Person(manager, keySaver, token, ownName, ip);
             return person;
         }));
 

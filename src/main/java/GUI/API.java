@@ -13,16 +13,6 @@ import java.util.Scanner;
 
 public class API {
     Person person;
-    KeySaver keySaver;
-    PrivateKey privateKey;
-    private final FileManager fileManager;
-    private final Encryptor encryptor;
-    public API(FileManager fileManager, Encryptor encryptor, KeySaver keySaver, PrivateKey privateKey){
-        this.fileManager = fileManager;
-        this.encryptor = encryptor;
-        this.keySaver = keySaver;
-        this.privateKey = privateKey;
-    }
     public void start(Action action){
         Scanner scanner = new Scanner(System.in);
         String line = "";
@@ -43,10 +33,6 @@ public class API {
                 System.out.print("Введите ваше имя: ");
                 String ownName = scanner.next();
                 this.person = action.Do(IP, ownName);
-            }
-
-            if (line.equals("ServerStart")){
-                Server server = new Server(fileManager, encryptor, keySaver, privateKey);
             }
 
             if (line.equals("getPath")){

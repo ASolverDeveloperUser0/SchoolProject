@@ -7,6 +7,8 @@ import javax.crypto.Cipher;
 import javax.crypto.KeyAgreement;
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
+import javax.crypto.interfaces.DHPublicKey;
+import javax.crypto.spec.DHParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import java.security.*;
 import java.security.spec.X509EncodedKeySpec;
@@ -26,6 +28,26 @@ public class Encryptor {
             this.pair = pair;
             publicKey = pair.getPublic();
         } catch (Exception e){
+            logger.error(e);
+        }
+    }
+
+    public void generate(byte[] DHPublicKey){
+        try {
+            KeyFactory keyFactory = KeyFactory.getInstance("DH");
+            X509EncodedKeySpec spec = new X509EncodedKeySpec(DHPublicKey);
+            PublicKey publicKey = keyFactory.generatePublic(spec);
+
+            DHParameterSpec param = ((javax.crypto.interfaces.DHPublicKey) publicKey).getParams();
+
+            KeyPairGenerator generator = KeyPairGenerator.getInstance("DH");
+            generator.initialize(param);
+            KeyPair pair = generator.generateKeyPair();
+
+            this.pair = pair;
+            this.publicKey = pair.getPublic();
+
+        }  catch (Exception e){
             logger.error(e);
         }
     }
