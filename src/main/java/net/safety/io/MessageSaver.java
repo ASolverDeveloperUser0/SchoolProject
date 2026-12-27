@@ -18,27 +18,7 @@ public class MessageSaver implements AutoCloseable{ // надо еще конк�
 
     public MessageSaver(){ // для текущего дня
         try {
-            if (!Files.exists(Path.of(FileManager.getSystemPath() + "\\DataBase"))) {
-                Files.createDirectory(Path.of(FileManager.getSystemPath() + "\\DataBase"));
-            }
-
-            if (!Files.exists(Path.of(FileManager.getSystemPath() + "\\DataBase\\" + calendar.get(Calendar.YEAR)))){
-                Files.createDirectory(Path.of(FileManager.getSystemPath() + "\\DataBase\\" + calendar.get(Calendar.YEAR)));
-            }
-
-            if (!Files.exists(Path.of(FileManager.getSystemPath() + "\\DataBase\\" + calendar.get(Calendar.YEAR)
-            + "\\" + calendar.get(Calendar.MONTH)))){
-                Files.createDirectory(Path.of(FileManager.getSystemPath() + "\\DataBase\\" + calendar.get(Calendar.YEAR)
-                        + "\\" + calendar.get(Calendar.MONTH)));
-            }
-            if (!Files.exists(Path.of(getPath()))){
-                Files.createFile(Path.of(getPath()));
-            }
-        } catch (IOException e){
-            logger.error(e);
-        }
-        try {
-            Connection connection = DriverManager.getConnection(getPathForConnection());
+            Connection connection = DriverManager.getConnection(FileManager.getPathForConnection(calendar));
             Statement statement = connection.createStatement();
             this.connection = connection;
             String createSQLTable = "CREATE TABLE IF NOT EXISTS Massages (" +"\n" +
@@ -69,14 +49,14 @@ public class MessageSaver implements AutoCloseable{ // надо еще конк�
                 Files.createDirectory(Path.of(FileManager.getSystemPath() + "\\DataBase\\" + calendar.get(Calendar.YEAR)
                         + "\\" + calendar.get(Calendar.MONTH)));
             }
-            if (!Files.exists(Path.of(getPath()))){
-                Files.createFile(Path.of(getPath()));
+            if (!Files.exists(Path.of(FileManager.getPath(calendar)))){
+                Files.createFile(Path.of(FileManager.getPath(calendar)));
             }
         } catch (IOException e){
             logger.error(e);
         }
         try {
-            Connection connection = DriverManager.getConnection(getPathForConnection());
+            Connection connection = DriverManager.getConnection(FileManager.getPathForConnection(calendar));
             Statement statement = connection.createStatement();
             this.connection = connection;
             String createSQLTable = "CREATE TABLE IF NOT EXISTS Massages (" +"\n" +
@@ -89,20 +69,6 @@ public class MessageSaver implements AutoCloseable{ // надо еще конк�
         } catch (Exception e){
             logger.error(e);
         }
-    }
-    public String getPath(){
-        return FileManager.getSystemPath() + "\\DataBase\\" + calendar.get(Calendar.YEAR) +
-                "\\" + calendar.get(Calendar.MONTH) + "\\" + calendar.get(Calendar.DAY_OF_MONTH) + ".db";
-    }
-
-    public String getPathForConnection(){
-        return "jdbc:sqlite:" + FileManager.getSystemPath() + "\\DataBase\\" + calendar.get(Calendar.YEAR) +
-                "\\" + calendar.get(Calendar.MONTH) + "\\" + calendar.get(Calendar.DAY_OF_MONTH) + ".db";
-    }
-
-    public String getPath(Calendar calendar){ // для получения пути в конкретную дату, если есть
-        return FileManager.getSystemPath() + "\\DataBase\\" + calendar.get(Calendar.YEAR) +
-                "\\" + calendar.get(Calendar.MONTH) + "\\" + calendar.get(Calendar.DAY_OF_MONTH) + ".db";
     }
     public void setMessage(String text, LocalTime time){
         String method = "INSERT INTO Massages(message, time) VALUES(?, ?)";

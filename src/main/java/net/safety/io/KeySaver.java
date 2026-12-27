@@ -24,11 +24,7 @@ public class KeySaver {
     private static final Logger logger = LogManager.getLogger(KeySaver.class);
     public KeySaver(){
         try {
-            if (doGenerate()) {
-                Files.createDirectory(Path.of(FileManager.getSystemPath() + "\\" + "Password"));
-                Files.createFile(Path.of(getPathToPassword()));
-                Files.createFile(Path.of(getPathToKeyStore()));
-
+            if (FileManager.DoGenerate()) {
                 KeyStore keyStore = KeyStore.getInstance("PKCS12");
                 KeyGenerator key = KeyGenerator.getInstance("AES");
                 char[] secretKey = key.generateKey().toString().toCharArray();
@@ -47,28 +43,8 @@ public class KeySaver {
         }
     }
 
-    public static boolean doGenerate(){
-        try {
-            return !(Files.exists(Path.of(FileManager.getSystemPath() + "\\" + "Password"))
-                    && Files.exists(Path.of(getPathToPassword())) && Files.exists(Path.of(getPathToKeyStore())) &&
-                    Files.size(Path.of(getPathToPassword())) == 0 && Files.size(Path.of(getPathToKeyStore())) == 0);
-
-        } catch (Exception e){
-            logger.error(e);
-            return false;
-        }
-    }
-
-    public static String getPathToPassword(){
-        return FileManager.getSystemPath() + "\\" + "Password\\DoNotDelete!.txt";
-    }
-
-    public static String getPathToKeyStore(){
-        return FileManager.getSystemPath() + "\\Password\\KeyStore.p12";
-    }
-
     private void saveKeyStore(KeyStore keyStore, char[] pass){ // сохраняю сам KeyStore
-        try(FileOutputStream output = new FileOutputStream(getPathToKeyStore())){
+        try(FileOutputStream output = new FileOutputStream(FileManager.getPathToKeyStore())){
             keyStore.store(output, pass);
         } catch (Exception e){
             logger.error(e);
@@ -76,7 +52,7 @@ public class KeySaver {
     }
 
     private void getKeyStore(KeyStore keyStore, char[] pass){ // получаю KeyStore
-        try(FileInputStream input = new FileInputStream(getPathToKeyStore())){
+        try(FileInputStream input = new FileInputStream(FileManager.getPathToKeyStore())){
             keyStore.load(input, pass);
         } catch (Exception e){
             logger.error(e);
@@ -84,7 +60,7 @@ public class KeySaver {
     }
 
     public void savePassword(){ // сохраняю пароль к KeyStore
-        try(FileOutputStream output = new FileOutputStream(getPathToPassword())) {
+        try(FileOutputStream output = new FileOutputStream(FileManager.getPathToPassword())) {
             if (WinDPAPI.isPlatformSupported()) { // WinDPAPI - инструмент для шифрования пароля, приуроченного к учетной записи Windows
                 WinDPAPI win = WinDPAPI.newInstance(WinDPAPI.CryptProtectFlag.CRYPTPROTECT_UI_FORBIDDEN);
                 byte[] savedPassword = win.protectData(new String(password).getBytes());
@@ -97,7 +73,7 @@ public class KeySaver {
     }
 
     public char[] getPassword(){ // получаю пароль к KeyStore из файла
-        try(FileInputStream input = new FileInputStream(getPathToPassword())) {
+        try(FileInputStream input = new FileInputStream(FileManager.getPathToPassword())) {
             byte[] decoded = input.readAllBytes();
 
             WinDPAPI win = WinDPAPI.newInstance(WinDPAPI.CryptProtectFlag.CRYPTPROTECT_UI_FORBIDDEN);
@@ -141,7 +117,7 @@ public class KeySaver {
         }
     }
 
-    public PrivateKey getPrivateKey(){ // получаю приватный ключ токена
+    public PrivateKey getTokenPrivateKey(){ // получаю приватный ключ токена
         try{
            return (PrivateKey) keyStore.getKey("private-alias", password);
         } catch (Exception e){
@@ -150,7 +126,7 @@ public class KeySaver {
         }
     }
 
-    public PublicKey getPublicKey(){
+    public PublicKey getTokenPublicKey(){
         try {
             return keyStore.getCertificate("private-alias").getPublicKey();
         } catch (Exception e){

@@ -26,7 +26,7 @@ public class Certificate {
             X509v3CertificateBuilder builder = new X509v3CertificateBuilder(CommonName, BigInteger.valueOf(timeNow),
                     dateStart, dateFinish, CommonName, SubjectPublicKeyInfo.getInstance(pair.getPublic().getEncoded()));
 
-            ContentSigner contentSigner = new JcaContentSignerBuilder("SHA256withRSA").build(pair.getPrivate());
+            ContentSigner contentSigner = new JcaContentSignerBuilder("SHA256withECDSA").build(pair.getPrivate());
 
             return new JcaX509CertificateConverter().getCertificate(builder.build(contentSigner));
         } catch (Exception e){

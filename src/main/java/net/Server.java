@@ -25,17 +25,19 @@ import java.util.concurrent.Executors;
 
 public class Server {
     private static final Logger logger = LogManager.getLogger(Server.class);
-    private final FileManager fileManager = new FileManager();
-    private final Encryptor encryptor = new Encryptor();
+    private final FileManager fileManager;
+    private final Encryptor encryptor;
     private SecretKey ShredKey;
     private final KeySaver keySaver;
     private final PrivateKey privateKey;
     private final UsersSaver usersSaver = new UsersSaver();
-    public Server(KeySaver keySaver, PrivateKey privateKey){ // обрабатывает данные от другого пользователя
+    public Server(FileManager fileManager, Encryptor encryptor, KeySaver keySaver, PrivateKey privateKey){ // обрабатывает данные от другого пользователя
+        this.fileManager = fileManager;
+        this.encryptor = encryptor;
         this.keySaver = keySaver;
         this.privateKey = privateKey;
 
-        if (!KeySaver.doGenerate()) {
+        if (!FileManager.DoGenerate()) {
             ShredKey = keySaver.getSharedKey();
         }
 
@@ -102,7 +104,7 @@ public class Server {
                     if (exchange.getRequestHeaders().getFirst("Content-Type").equals("Token")){
                         Token token = new Token();
                         String name = exchange.getRequestHeaders().getFirst("User_name");
-                        PublicKey publicKey = Encryptor.byteToPublicKey(usersSaver.getPublicKey(name));
+                        PublicKey publicKey = Encryptor.byteToPublicKey(usersSaver.getPublicKey(name), "EC");
 
                         if (usersSaver.getPublicKey(name) == null){ // здесь будут обрабатыватья имена
                             exchange.sendResponseHeaders(401, 0);

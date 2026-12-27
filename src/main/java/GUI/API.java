@@ -15,15 +15,21 @@ public class API {
     Person person;
     KeySaver keySaver;
     PrivateKey privateKey;
-    public API(KeySaver keySaver, PrivateKey privateKey){
+    private final FileManager fileManager;
+    private final Encryptor encryptor;
+    public API(FileManager fileManager, Encryptor encryptor, KeySaver keySaver, PrivateKey privateKey){
+        this.fileManager = fileManager;
+        this.encryptor = encryptor;
         this.keySaver = keySaver;
         this.privateKey = privateKey;
     }
     public void start(Action action){
         Scanner scanner = new Scanner(System.in);
         String line = "";
+        //FileManager.printTitleForAPI();
+        System.out.println("Консольный вариант этого приложения");
         while (!line.equals("stop")){
-            System.out.print(">");
+            System.out.print("->");
             line = scanner.next();
             if (line.equals("send")){
                 System.out.print("Пожалуйста, введите путь к файлу: ");
@@ -40,7 +46,7 @@ public class API {
             }
 
             if (line.equals("ServerStart")){
-                Server server = new Server(keySaver, privateKey);
+                Server server = new Server(fileManager, encryptor, keySaver, privateKey);
             }
 
             if (line.equals("getPath")){

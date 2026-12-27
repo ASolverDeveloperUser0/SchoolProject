@@ -19,7 +19,7 @@ public class Token {
         try {
             KeyPairGenerator pairGenerator = KeyPairGenerator.getInstance("EC");
             // RSA - метод, который требуется для генерации сертификата (SHA256withRSA)
-            pairGenerator.initialize(2048); // если меньше, то кидает исключение
+            pairGenerator.initialize(256); // если меньше, то кидает исключение
             KeyPair pair = pairGenerator.generateKeyPair();
             this.pair = pair;
             privateKey = pair.getPrivate();

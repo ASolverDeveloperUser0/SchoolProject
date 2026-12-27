@@ -47,21 +47,28 @@ public class Encryptor {
 
     public PublicKey generateKey(byte[] key_second_person){
         try {
+            if (key_second_person == null){
+                logger.error("Байты ключ второго пользователя null");
+                return null;
+            }
             X509EncodedKeySpec spec = new X509EncodedKeySpec(key_second_person);
             KeyFactory factory = KeyFactory.getInstance("DH");
-            PublicKey key = factory.generatePublic(spec);
 
-            return key;
+            return factory.generatePublic(spec);
         } catch (Exception e){
             logger.error(e);
             return null;
         }
     }
 
-    public static PublicKey byteToPublicKey(byte[] key){
+    public static PublicKey byteToPublicKey(byte[] key, String method){
         try {
+            if (key == null){
+                logger.error("Байты ключа null");
+                return null;
+            }
             X509EncodedKeySpec spec = new X509EncodedKeySpec(key);
-            KeyFactory factory = KeyFactory.getInstance("RSA");
+            KeyFactory factory = KeyFactory.getInstance(method);
             return factory.generatePublic(spec);
         } catch (Exception e){
             logger.error(e);
@@ -120,7 +127,7 @@ public class Encryptor {
             cipher.init(Cipher.ENCRYPT_MODE, sharedKey);
             return cipher.doFinal(message);
         } catch (Exception e){
-            logger.error(e + " проблемы при шифровании");
+            logger.error(" проблемы при шифровании", e);
             return null;
         }
     }
@@ -128,14 +135,14 @@ public class Encryptor {
     public byte[] decrypt(byte[] encryptedMessage, SecretKey sharedKey){
         try{
             if (encryptedMessage.length == 0){
-                logger.error("Длина передаваемого сообщения ноль");
+                logger.error("Длина передаваемого сообщения null");
                 return null;
             }
             Cipher cipher = Cipher.getInstance("AES"); // стоило бы указать AES/ECB/PKCS5Padding - что-то вроде этого
             cipher.init(Cipher.DECRYPT_MODE, sharedKey);
             return cipher.doFinal(encryptedMessage);
         } catch (Exception e){
-            logger.error(e + " проблема при расшифровке");
+            logger.error(" проблема при расшифровке", e);
             return null;
         }
     }

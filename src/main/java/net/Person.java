@@ -35,13 +35,10 @@ import java.util.concurrent.locks.ReentrantLock;
 public class Person {
     private static final Logger logger = LogManager.getLogger(Person.class); // класс для логирования
     public static final int PORT = 8001;
-  private final FileManager fileManager = new FileManager();
-  private final MessageSaver saver = new MessageSaver();
+  private final FileManager fileManager;
   private final LocalTime time = LocalTime.now();
   private final Encryptor encryptor;
   private SecretKey ShredKey;
-  private final PublicKey publicKey;
-  private final PrivateKey privateKey;
   private final String ip;
 
   private final HttpClient client;
@@ -51,30 +48,26 @@ public class Person {
   private final Lock lock = new ReentrantLock();
   private final Condition condition = lock.newCondition();
 
-    public Person(KeySaver keySaver, Encryptor encryptor, Token token, String ownName, String ip){
+    public Person(FileManager fileManager, KeySaver keySaver, Encryptor encryptor, Token token, String ownName, String ip){
+        this.fileManager = fileManager;
         this.ip = ip;
         System.out.println("Запущено");
         this.client = HttpClient.newHttpClient(); // создание нового client
         this.schedule = Executors.newSingleThreadScheduledExecutor(); // работа с потоками
         this.encryptor = encryptor;
 
-        if (KeySaver.doGenerate()) { // если файлы с паролями не существуют
+        if (FileManager.DoGenerate()) { // если файлы с паролями не существуют
             System.out.println("If");
             keySaver.savePrivateKey(token.getPrivateKey(), token.getCertificate(token.getPublicKey()));
 
-            publicKey = token.getPublicKey();
-            privateKey = token.getPrivateKey();
-
-            MayIConnect(token, ownName, ip);
+            MayIConnect(token, encryptor.getPublicKey(), ownName, ip);
             System.out.println("Соединение установлено");
 
         } else {
             System.out.println("Else");
             ShredKey = keySaver.getSharedKey();
-            publicKey = keySaver.getPublicKey();
-            privateKey = keySaver.getPrivateKey();
 
-            connect(token, privateKey, publicKey, ownName);
+            connect(token, keySaver.getTokenPrivateKey(), keySaver.getTokenPublicKey(), ownName);
         }
 
     }
@@ -148,26 +141,27 @@ public class Person {
 
             HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
             logger.info("Статус: " + response.statusCode() +  " отправлено");
-
+            MessageSaver saver = new MessageSaver();
             saver.setMessage(path_to_file.toString(), time); // сохраняю путь к файлу
+            saver.close();
 
         } catch (Exception e){
-            logger.error(e + " возникла ошибка при отправке или соединении");
+            logger.error(" возникла ошибка при отправке или соединении", e);
         }
     }
 
-    private void sendPublicKey(){
+    private void sendPublicKey(PublicKey DHPublicKey){
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create("http://" + ip + ":8001/user"))
                     .header("Content-Type", "publicKeyForSecret")
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(publicKey.getEncoded()))
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(DHPublicKey.getEncoded()))
                     .build();
             HttpResponse<Void> response = client.send(request, HttpResponse.BodyHandlers.discarding());
             logger.info("Статус: " + response.statusCode() +  " отправлено");
 
         } catch (Exception e){
-            logger.error(e + " Возникла ошибка при отправке ключа");
+            logger.error(" Возникла ошибка при отправке ключа", e);
         }
     }
 
@@ -187,11 +181,11 @@ public class Person {
             logger.info("Статус: " + response.statusCode() +  " публичный ключ для токена отправлен");
 
         } catch (Exception e){
-            logger.error(e + " Возникла ошибка при данных этого пользователя");
+            logger.error(" Возникла ошибка при данных этого пользователя", e);
         }
     }
 
-    private void MayIConnect(Token token, String name, String ip){
+    private void MayIConnect(Token token, PublicKey DHPublicKey, String name, String ip){
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create("http://" + ip + ":8001/user"))
@@ -202,7 +196,7 @@ public class Person {
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() == 200 && new String(response.body().getBytes(), StandardCharsets.UTF_8)
                     .equals("accepted")){
-                sendPublicKey();
+                sendPublicKey(DHPublicKey);
                 sendUserData(token, name, ip);
             }
         } catch (Exception e){
@@ -228,13 +222,13 @@ public class Person {
                         .build();
                 HttpResponse<String> httpResponse = client.send(httpRequest, HttpResponse.BodyHandlers.ofString());
                 if (httpResponse.statusCode() != 200) {
-                    logger.error("Была провалена идентификация личности " + httpResponse.statusCode());
+                    logger.error("Провалена идентификация личности " + httpResponse.statusCode());
                     client.close();
 
                 }
             }
             } catch (Exception e){
-            logger.error(e + " возникла ошибка при запросе на подключение");
+            logger.error(" возникла ошибка при запросе на подключение", e);
         }
     }
 }

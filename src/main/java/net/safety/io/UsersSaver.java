@@ -14,18 +14,7 @@ public class UsersSaver implements AutoCloseable{
     Connection connection;
     public UsersSaver(){
         try {
-            if (!Files.exists(Path.of(FileManager.getSystemPath() + "\\DataBase"))) {
-                Files.createDirectory(Path.of(FileManager.getSystemPath() + "\\DataBase"));
-            }
-            if (!Files.exists(Path.of(FileManager.getSystemPath() + "\\DataBase\\Users.db"))) {
-                Files.createFile(Path.of(FileManager.getSystemPath() + "\\DataBase\\Users.db"));
-            }
-        } catch (Exception e){
-            logger.error(e);
-        }
-
-        try {
-            Connection connection = DriverManager.getConnection(getPathForConnection());
+            Connection connection = DriverManager.getConnection(FileManager.getPathForConnection());
             Statement statement = connection.createStatement();
             this.connection = connection;
             String createSQLTable = "CREATE TABLE IF NOT EXISTS Users (" +"\n" +
@@ -38,10 +27,6 @@ public class UsersSaver implements AutoCloseable{
         } catch (Exception e){
             logger.error(e);
         }
-    }
-
-    public String getPathForConnection(){
-        return "jdbc:sqlite:" + FileManager.getSystemPath() + "\\DataBase\\Users.db";
     }
 
     public void setUser(String name, String ip, String PublicKey){

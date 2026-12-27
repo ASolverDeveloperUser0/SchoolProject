@@ -7,9 +7,12 @@ import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Calendar;
 
 public class FileManager {
     private static final Logger logger = LogManager.getLogger(FileManager.class);
+    private final Calendar calendar = Calendar.getInstance();
+    private static boolean doGenerate = false;
 
     public FileManager(){
         try {
@@ -20,9 +23,53 @@ public class FileManager {
                 Files.createFile(Path.of(getSystemPath() + "\\logs.log"));
             }
 
+            if (!Files.exists(Path.of(getSystemPath() + "\\" + "Password"))){
+                Files.createDirectory(Path.of(getSystemPath() + "\\" + "Password"));
+            }
+
+            if (!Files.exists(Path.of(getPathToPassword()))){
+                Files.createFile(Path.of(getPathToPassword()));
+            }
+
+            if (!Files.exists(Path.of(getPathToKeyStore()))){
+                Files.createFile(Path.of(getPathToKeyStore()));
+            }
+
+            if (!Files.exists(Path.of(FileManager.getSystemPath() + "\\DataBase"))) {
+                Files.createDirectory(Path.of(FileManager.getSystemPath() + "\\DataBase"));
+            }
+
+            if (!Files.exists(Path.of(FileManager.getSystemPath() + "\\DataBase\\" + calendar.get(Calendar.YEAR)))){
+                Files.createDirectory(Path.of(FileManager.getSystemPath() + "\\DataBase\\" + calendar.get(Calendar.YEAR)));
+            }
+
+            if (!Files.exists(Path.of(FileManager.getSystemPath() + "\\DataBase\\" + calendar.get(Calendar.YEAR)
+                    + "\\" + calendar.get(Calendar.MONTH)))){
+                Files.createDirectory(Path.of(FileManager.getSystemPath() + "\\DataBase\\" + calendar.get(Calendar.YEAR)
+                        + "\\" + calendar.get(Calendar.MONTH)));
+            }
+            if (!Files.exists(Path.of(getPath(calendar)))){
+                Files.createFile(Path.of(getPath(calendar)));
+            }
+
+            if (!Files.exists(Path.of(getSystemPath() + "\\DataBase"))) {
+                Files.createDirectory(Path.of(getSystemPath() + "\\DataBase"));
+            }
+            if (!Files.exists(Path.of(getSystemPath() + "\\DataBase\\Users.db"))) {
+                Files.createFile(Path.of(getSystemPath() + "\\DataBase\\Users.db"));
+            }
+
+            if (Files.size(Path.of(FileManager.getPathToPassword())) == 0 && Files.size(Path.of(FileManager.getPathToKeyStore())) == 0){
+                doGenerate = true;
+            }
+
         } catch (Exception e){
             logger.error(e);
         }
+    }
+
+    public static boolean DoGenerate(){
+        return doGenerate;
     }
 
     private String getPathForLoading(){
@@ -31,6 +78,28 @@ public class FileManager {
 
     public static String getSystemPath(){
         return System.getProperty("user.dir");
+    }
+
+    public static String getPathToPassword(){
+        return getSystemPath() + "\\" + "Password\\DoNotDelete!.txt";
+    }
+
+    public static String getPathToKeyStore(){
+        return getSystemPath() + "\\Password\\KeyStore.p12";
+    }
+
+    public static String getPath(Calendar calendar){
+        return getSystemPath() + "\\DataBase\\" + calendar.get(Calendar.YEAR) +
+                "\\" + calendar.get(Calendar.MONTH) + "\\" + calendar.get(Calendar.DAY_OF_MONTH) + ".db";
+    }
+
+    public static String getPathForConnection(Calendar calendar){
+        return "jdbc:sqlite:" + getSystemPath() + "\\DataBase\\" + calendar.get(Calendar.YEAR) +
+                "\\" + calendar.get(Calendar.MONTH) + "\\" + calendar.get(Calendar.DAY_OF_MONTH) + ".db";
+    }
+
+    public static String getPathForConnection(){
+        return "jdbc:sqlite:" + getSystemPath() + "\\DataBase\\Users.db";
     }
 
     public void loading(byte[] bytes, String fullName){ // скачиваю файл от другого пользователя в загрузки
